@@ -133,3 +133,9 @@ Especificação: `wsecurity-docs/specification/0023-admin-mfa-requirement`.
 | RF-MFR-02 | "Exigir cadastro do MFA" na criação | `features/users/CreateUserDialog.tsx` | `users.test.tsx` (marcada ao escolher administrador; enviada) |
 | RF-MFR-05..07 | "Exigir MFA", "Deixar de exigir MFA" e "Remover MFA" só com MFA ativo | `features/users/actions.ts`, `api.ts` (`mfa-require`, `mfa-release`) | `users.test.tsx` (ações por estado; exigir pelo detalhe) |
 | RNF-MFR-01 | Rota nova na lista do BFF | `proxy/ProxyRoutes.java` (`POST, DELETE /users/{id}/mfa/requirement`) | `ProxyRoutesSpecificationTest` (lê também `contratos.md` das fases novas) |
+
+## Fase 0025 — Account E-mail Change Removal
+
+| ID | Requisito | Onde | Testes |
+|----|-----------|------|--------|
+| RF-ECR-08 | Confirmação antes de trocar o e-mail; aviso ao próprio administrador | `features/users/UserDataForm.tsx` (`ConfirmDialog`, `useSession`) | `users.test.tsx` (confirmação ao trocar; cancelar não envia; aviso ao próprio usuário; sem diálogo quando o e-mail não muda) |

@@ -1,10 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
 import { applyApiErrors } from '@/components/api-form'
+import { ConfirmDialog } from '@/components/confirm-dialog'
 import { ConflictNotice } from '@/components/conflict-notice'
 import { FormField } from '@/components/form-field'
 import { showSuccess } from '@/components/problem-toast'
@@ -12,6 +14,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { type ApiError, isApiError } from '@/lib/api/errors'
+import { useSession } from '@/lib/session-context'
 
 import { updateUser, type User, userKeys } from './api'
 
@@ -39,11 +42,26 @@ function valuesOf(user: User): Values {
   }
 }
 
-/** Edição dos campos que a API permite alterar, com `If-Match` da versão lida (RF-USR-04, RF-NAV-07). */
+/**
+ * Edição dos campos que a API permite alterar, com `If-Match` da versão lida (RF-USR-04, RF-NAV-07). Trocar o e-mail
+ * pede confirmação antes de salvar (fase 0025, RF-ECR-08): a troca encerra as sessões e a conta passa a aguardar a
+ * verificação do novo endereço.
+ */
 export function UserDataForm({ user, etag, onReload }: { user: User; etag: string | undefined; onReload: () => void }) {
   const queryClient = useQueryClient()
   const id = user.id ?? ''
   const form = useForm<Values>({ resolver: zodResolver(schema), values: valuesOf(user) })
+  const { session } = useSession()
+  const [emailChange, setEmailChange] = useState<Values | null>(null)
+  const self = session.sub === user.id
+
+  function submit(values: Values) {
+    if (values.email.trim().toLowerCase() !== (user.email ?? '').toLowerCase()) {
+      setEmailChange(values)
+      return
+    }
+    save.mutate(values)
+  }
 
   const save = useMutation({
     mutationFn: (values: Values) =>
@@ -80,11 +98,7 @@ export function UserDataForm({ user, etag, onReload }: { user: User; etag: strin
   const disabled = user.status === 'DELETED'
 
   return (
-    <form
-      className="flex max-w-xl flex-col gap-4"
-      noValidate
-      onSubmit={form.handleSubmit((values) => save.mutate(values))}
-    >
+    <form className="flex max-w-xl flex-col gap-4" noValidate onSubmit={form.handleSubmit(submit)}>
       {conflict && (
         <ConflictNotice
           error={conflict}
@@ -105,7 +119,7 @@ export function UserDataForm({ user, etag, onReload }: { user: User; etag: strin
           control={form.control}
           name="email"
           label="E-mail"
-          description="Ao trocar o e-mail, a pessoa precisa verificá-lo de novo."
+          description="Ao trocar o e-mail, as sessões da pessoa terminam e ela só volta a entrar depois de confirmar o novo endereço."
           render={(field, props) => <Input type="email" {...field} {...props} />}
         />
         <div className="grid gap-4 sm:grid-cols-2">
@@ -153,6 +167,27 @@ export function UserDataForm({ user, etag, onReload }: { user: User; etag: strin
           </Button>
         </div>
       </fieldset>
+      {emailChange && (
+        <ConfirmDialog
+          open
+          onOpenChange={(open) => !open && setEmailChange(null)}
+          title="Trocar o e-mail?"
+          description={
+            <>
+              O endereço antigo recebe um aviso; todas as sessões de {user.email} terminam; a conta fica aguardando
+              verificação até a pessoa confirmar <strong>{emailChange.email}</strong> pelo link enviado a esse endereço
+              (ou aceitar o novo convite, se ainda não definiu a senha).
+              {self &&
+                ' Este é o seu usuário: você sairá do console e só voltará a entrar depois de confirmar o novo e-mail.'}
+            </>
+          }
+          confirmLabel="Trocar e-mail"
+          pending={save.isPending}
+          onConfirm={() => {
+            save.mutate(emailChange, { onSettled: () => setEmailChange(null) })
+          }}
+        />
+      )}
     </form>
   )
 }

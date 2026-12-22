@@ -323,6 +323,64 @@ describe('usuários', () => {
     expect(screen.getByRole('button', { name: 'Recarregar' })).toBeInTheDocument()
   })
 
+  it('troca de e-mail pede confirmação antes de salvar (fase 0025)', async () => {
+    withSession(adminSession)
+    stubDetail()
+    const sent: unknown[] = []
+    server.use(
+      http.patch(`/bff/api/idp/users/${ana.id}`, async ({ request }) => {
+        sent.push(await request.json())
+        return HttpResponse.json({ ...ana, email: 'ana.nova@exemplo.local', status: 'PENDING_VERIFICATION' })
+      }),
+    )
+    renderAt(`/platform/users/${ana.id}`)
+    const email = await screen.findByLabelText('E-mail')
+    await userEvent.clear(email)
+    await userEvent.type(email, 'ana.nova@exemplo.local')
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(/todas as sessões de ana@exemplo.local terminam/)).toBeInTheDocument()
+    expect(within(dialog).queryByText(/Este é o seu usuário/)).not.toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
+    expect(sent).toHaveLength(0)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }))
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Trocar e-mail' }))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toMatchObject({ email: 'ana.nova@exemplo.local' })
+  })
+
+  it('o próprio administrador é avisado de que sai do console ao trocar o e-mail', async () => {
+    withSession({ ...adminSession, sub: ana.id ?? '' })
+    stubDetail()
+    renderAt(`/platform/users/${ana.id}`)
+    const email = await screen.findByLabelText('E-mail')
+    await userEvent.clear(email)
+    await userEvent.type(email, 'ana.nova@exemplo.local')
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }))
+    expect(within(await screen.findByRole('dialog')).getByText(/Este é o seu usuário/)).toBeInTheDocument()
+  })
+
+  it('salvar sem trocar o e-mail não pede confirmação', async () => {
+    withSession(adminSession)
+    stubDetail()
+    let patched = false
+    server.use(
+      http.patch(`/bff/api/idp/users/${ana.id}`, () => {
+        patched = true
+        return HttpResponse.json(ana)
+      }),
+    )
+    renderAt(`/platform/users/${ana.id}`)
+    const name = await screen.findByLabelText('Nome')
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Ana S.')
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar alterações' }))
+    await waitFor(() => expect(patched).toBe(true))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
   it('aba de eventos lista os eventos paginados', async () => {
     withSession(adminSession)
     stubDetail()
