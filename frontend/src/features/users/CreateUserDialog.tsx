@@ -22,6 +22,7 @@ const schema = z
     email: z.email('Informe um e-mail válido.').max(254, 'Use no máximo 254 caracteres.'),
     name: z.string().trim().min(1, 'Informe o nome.').max(200, 'Use no máximo 200 caracteres.'),
     wsecurityAdmin: z.boolean(),
+    mfaRequired: z.boolean(),
     access: z.enum(['invite', 'password']),
     password: z.string(),
   })
@@ -33,13 +34,16 @@ const schema = z
 
 type Values = z.infer<typeof schema>
 
-/** Criação de usuário por convite (padrão) ou com senha inicial (RF-USR-03). */
+/**
+ * Criação de usuário por convite (padrão) ou com senha inicial (RF-USR-03). "Exigir cadastro do MFA" vem desmarcado e é
+ * marcado ao escolher "Administrador da plataforma", podendo ser desmarcado (fase 0023, RF-MFR-02).
+ */
 export function CreateUserDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const form = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: { email: '', name: '', wsecurityAdmin: false, access: 'invite', password: '' },
+    defaultValues: { email: '', name: '', wsecurityAdmin: false, mfaRequired: false, access: 'invite', password: '' },
   })
   const access = useWatch({ control: form.control, name: 'access' })
 
@@ -49,6 +53,7 @@ export function CreateUserDialog({ open, onOpenChange }: { open: boolean; onOpen
         email: values.email,
         name: values.name.trim(),
         wsecurityAdmin: values.wsecurityAdmin,
+        mfaRequired: values.mfaRequired,
         password: values.access === 'password' ? values.password : undefined,
       }),
     onSuccess: async (user) => {
@@ -114,8 +119,21 @@ export function CreateUserDialog({ open, onOpenChange }: { open: boolean; onOpen
           />
         )}
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" {...form.register('wsecurityAdmin')} />
+          <input
+            type="checkbox"
+            {...form.register('wsecurityAdmin', {
+              onChange: (event: { target: { checked: boolean } }) => {
+                if (event.target.checked) {
+                  form.setValue('mfaRequired', true)
+                }
+              },
+            })}
+          />
           Administrador da plataforma (recebe <code>wsecurity.admin</code>)
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" {...form.register('mfaRequired')} />
+          Exigir cadastro do MFA (a pessoa cadastra a verificação em duas etapas no primeiro acesso)
         </label>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={create.isPending}>

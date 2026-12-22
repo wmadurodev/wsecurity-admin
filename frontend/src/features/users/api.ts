@@ -41,7 +41,16 @@ export async function updateUser(id: string, body: UpdateUser, etag: string | un
   return (await idp.patch('/users/{id}', { path: { id }, body, ifMatch: etag })).data
 }
 
-export type UserAction = 'disable' | 'enable' | 'unlock' | 'password-reset' | 'mfa-reset' | 'delete' | 'restore'
+export type UserAction =
+  | 'disable'
+  | 'enable'
+  | 'unlock'
+  | 'password-reset'
+  | 'mfa-reset'
+  | 'mfa-require'
+  | 'mfa-release'
+  | 'delete'
+  | 'restore'
 
 export async function runUserAction(id: string, action: UserAction): Promise<void> {
   const path = { id }
@@ -60,6 +69,12 @@ export async function runUserAction(id: string, action: UserAction): Promise<voi
       return
     case 'mfa-reset':
       await idp.post('/users/{id}/mfa/reset', { path })
+      return
+    case 'mfa-require':
+      await idp.post('/users/{id}/mfa/requirement', { path })
+      return
+    case 'mfa-release':
+      await idp.delete('/users/{id}/mfa/requirement', { path })
       return
     case 'delete':
       await idp.delete('/users/{id}', { path })

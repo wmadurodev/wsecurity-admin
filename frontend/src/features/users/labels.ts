@@ -1,4 +1,4 @@
-import type { UserEvent, UserStatus } from './api'
+import type { User, UserEvent, UserStatus } from './api'
 
 export const STATUS_OPTIONS: { value: UserStatus; label: string }[] = [
   { value: 'ACTIVE', label: 'Ativo' },
@@ -56,4 +56,20 @@ const PASSWORD_POLICY: Record<string, string> = {
 /** Violações da política de senha do IdP (0001/RN-01) em pt-BR. */
 export function passwordPolicyMessage(violations: readonly string[]): string {
   return violations.map((code) => PASSWORD_POLICY[code] ?? code).join(' ')
+}
+
+/** Estado do MFA (fase 0023, RF-MFR-01): ativo, pendente (exigido e não cadastrado) ou não usa. */
+export type MfaState = 'active' | 'pending' | 'none'
+
+export function mfaState(user: Pick<User, 'mfaEnabled' | 'mfaRequired'>): MfaState {
+  if (user.mfaEnabled) {
+    return 'active'
+  }
+  return user.mfaRequired ? 'pending' : 'none'
+}
+
+export const MFA_STATE_LABELS: Record<MfaState, string> = {
+  active: 'ativo',
+  pending: 'pendente',
+  none: 'não usa',
 }

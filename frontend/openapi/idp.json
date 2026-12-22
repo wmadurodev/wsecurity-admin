@@ -328,6 +328,70 @@
         }
       }
     },
+    "/api/admin/v1/users/{id}/mfa/requirement": {
+      "post": {
+        "tags": [
+          "Usuários"
+        ],
+        "summary": "Passa a exigir o MFA do usuário (fase 0023)",
+        "description": "Sem MFA ativo, encerra as sessões e revoga os tokens: o próximo login leva ao cadastro. Idempotente. 404 user-not-found para usuário inexistente ou excluído.",
+        "operationId": "requireMfa",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Usuários"
+        ],
+        "summary": "Deixa de exigir o MFA do usuário (fase 0023)",
+        "description": "O cadastro, se houver, e as sessões continuam. Idempotente. 404 user-not-found.",
+        "operationId": "releaseMfaRequirement",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/v1/users/{id}/enable": {
       "post": {
         "tags": [
@@ -1111,6 +1175,9 @@
           },
           "wsecurityAdmin": {
             "type": "boolean"
+          },
+          "mfaRequired": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -1195,6 +1262,12 @@
             "type": "boolean"
           },
           "restorable": {
+            "type": "boolean"
+          },
+          "mfaEnabled": {
+            "type": "boolean"
+          },
+          "mfaRequired": {
             "type": "boolean"
           }
         }
@@ -1544,14 +1617,14 @@
         "type": "oauth2",
         "flows": {
           "clientCredentials": {
-            "tokenUrl": "http://localhost:19000/oauth2/token",
+            "tokenUrl": "http://localhost/oauth2/token",
             "scopes": {
               "wsecurity.admin": "Administração do wsecurity"
             }
           },
           "authorizationCode": {
-            "authorizationUrl": "http://localhost:19000/oauth2/authorize",
-            "tokenUrl": "http://localhost:19000/oauth2/token",
+            "authorizationUrl": "http://localhost/oauth2/authorize",
+            "tokenUrl": "http://localhost/oauth2/token",
             "scopes": {
               "wsecurity.admin": "Administração do wsecurity"
             }

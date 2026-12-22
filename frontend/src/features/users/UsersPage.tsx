@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Check, UserPlus } from 'lucide-react'
+import { Check, ShieldCheck, UserPlus } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Link } from 'react-router'
 
@@ -7,6 +7,7 @@ import { type Column, DataTable } from '@/components/data-table'
 import { DateTime } from '@/components/date-time'
 import { PageHeader } from '@/components/page-header'
 import { StatusBadge } from '@/components/status-badge'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
@@ -14,7 +15,7 @@ import { useListParams } from '@/components/use-list-params'
 
 import { listUsers, type User, userKeys } from './api'
 import { CreateUserDialog } from './CreateUserDialog'
-import { STATUS_OPTIONS } from './labels'
+import { MFA_STATE_LABELS, mfaState, STATUS_OPTIONS } from './labels'
 
 const columns: Column<User>[] = [
   {
@@ -51,6 +52,26 @@ const columns: Column<User>[] = [
       ) : (
         <span className="text-muted-foreground">não</span>
       ),
+  },
+  {
+    key: 'mfa',
+    header: 'MFA',
+    cell: (user) => {
+      const state = mfaState(user)
+      if (state === 'active') {
+        return (
+          <span className="inline-flex items-center gap-1">
+            <ShieldCheck className="size-4" aria-hidden="true" />
+            {MFA_STATE_LABELS.active}
+          </span>
+        )
+      }
+      return state === 'pending' ? (
+        <Badge variant="outline">{MFA_STATE_LABELS.pending}</Badge>
+      ) : (
+        <span className="text-muted-foreground">{MFA_STATE_LABELS.none}</span>
+      )
+    },
   },
   {
     key: 'lastLogin',

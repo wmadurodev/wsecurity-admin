@@ -122,3 +122,14 @@ Especificação: `wsecurity-docs/specification/0014-system-cards`.
 | ID | Requisito | Onde | Validação |
 |----|-----------|------|-----------|
 | RF-CRD-06 | Endereço do módulo no console | `features/catalog/ModuleFormDialog.tsx` (campo "Endereço do sistema"), `ModuleDetailPage.tsx` (link), `api.ts` (`isSystemUrl`), `openapi/authz.json` e `src/lib/api/types/authz.ts` | `catalog.test.tsx` (regra do endereço, link no detalhe, editar e limpar, erro no cliente sem chamar a API, erro do servidor no campo) |
+
+## Fase 0023 — Admin MFA Requirement
+
+Especificação: `wsecurity-docs/specification/0023-admin-mfa-requirement`.
+
+| ID | Requisito | Onde | Validação |
+|----|-----------|------|-----------|
+| RF-MFR-01 | Estado do MFA na listagem e no detalhe | `features/users/UsersPage.tsx` (coluna "MFA"), `UserDetailPage.tsx`, `labels.ts` (`mfaState`), `openapi/idp.json` e `src/lib/api/types/idp.ts` | `users.test.tsx` (coluna MFA; estado no detalhe) |
+| RF-MFR-02 | "Exigir cadastro do MFA" na criação | `features/users/CreateUserDialog.tsx` | `users.test.tsx` (marcada ao escolher administrador; enviada) |
+| RF-MFR-05..07 | "Exigir MFA", "Deixar de exigir MFA" e "Remover MFA" só com MFA ativo | `features/users/actions.ts`, `api.ts` (`mfa-require`, `mfa-release`) | `users.test.tsx` (ações por estado; exigir pelo detalhe) |
+| RNF-MFR-01 | Rota nova na lista do BFF | `proxy/ProxyRoutes.java` (`POST, DELETE /users/{id}/mfa/requirement`) | `ProxyRoutesSpecificationTest` (lê também `contratos.md` das fases novas) |

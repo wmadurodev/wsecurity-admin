@@ -82,33 +82,58 @@ export function availableActions(user: User): ActionSpec[] {
       destructive: false,
     })
   }
+  actions.push({
+    action: 'password-reset',
+    label: 'Forçar redefinição de senha',
+    title: 'Forçar redefinição de senha',
+    description: 'A senha atual deixa de valer: a pessoa precisa definir outra no próximo acesso.',
+    done: 'Redefinição de senha exigida.',
+    destructive: true,
+  })
+  // Fase 0023: a exigência (política) é separada do cadastro (estado); "Remover MFA" só com MFA ativo.
   actions.push(
-    {
-      action: 'password-reset',
-      label: 'Forçar redefinição de senha',
-      title: 'Forçar redefinição de senha',
-      description: 'A senha atual deixa de valer: a pessoa precisa definir outra no próximo acesso.',
-      done: 'Redefinição de senha exigida.',
-      destructive: true,
-    },
-    {
+    user.mfaRequired
+      ? {
+          action: 'mfa-release',
+          label: 'Deixar de exigir MFA',
+          title: 'Deixar de exigir a verificação em duas etapas',
+          description:
+            'A pessoa deixa de ser obrigada a usar a verificação em duas etapas. Se ela estiver ativa, continua ativa, e as sessões não são encerradas.',
+          done: 'O MFA deixou de ser exigido.',
+          destructive: false,
+        }
+      : {
+          action: 'mfa-require',
+          label: 'Exigir MFA',
+          title: 'Exigir a verificação em duas etapas',
+          description: user.mfaEnabled
+            ? 'A pessoa já usa a verificação em duas etapas e não poderá mais desativá-la. As sessões continuam.'
+            : 'As sessões e os tokens da pessoa são encerrados, e ela cadastra a verificação em duas etapas no próximo acesso.',
+          done: 'O MFA passou a ser exigido.',
+          destructive: !user.mfaEnabled,
+        },
+  )
+  if (user.mfaEnabled) {
+    actions.push({
       action: 'mfa-reset',
       label: 'Remover MFA',
       title: 'Remover o segundo fator',
-      description: 'O segundo fator e os códigos de recuperação são apagados. A pessoa pode configurar de novo.',
+      description: user.mfaRequired
+        ? 'O segundo fator e os códigos de recuperação são apagados. Como o MFA é exigido, a pessoa cadastra de novo no próximo acesso.'
+        : 'O segundo fator e os códigos de recuperação são apagados. A pessoa pode configurar de novo.',
       done: 'Segundo fator removido.',
       destructive: true,
-    },
-    {
-      action: 'delete',
-      label: 'Excluir',
-      title: 'Excluir usuário',
-      description:
-        'A pessoa não consegue mais entrar, e as sessões e os tokens dela são revogados. Os vínculos com tenants continuam, mas sem acesso, e os administradores dos tenants veem que a conta foi excluída. A exclusão pode ser desfeita aqui até os dados pessoais serem removidos (30 dias).',
-      done: 'Usuário excluído.',
-      destructive: true,
-      strong: true,
-    },
-  )
+    })
+  }
+  actions.push({
+    action: 'delete',
+    label: 'Excluir',
+    title: 'Excluir usuário',
+    description:
+      'A pessoa não consegue mais entrar, e as sessões e os tokens dela são revogados. Os vínculos com tenants continuam, mas sem acesso, e os administradores dos tenants veem que a conta foi excluída. A exclusão pode ser desfeita aqui até os dados pessoais serem removidos (30 dias).',
+    done: 'Usuário excluído.',
+    destructive: true,
+    strong: true,
+  })
   return actions
 }

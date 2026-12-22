@@ -111,6 +111,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/v1/users/{id}/mfa/requirement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Passa a exigir o MFA do usuário (fase 0023)
+         * @description Sem MFA ativo, encerra as sessões e revoga os tokens: o próximo login leva ao cadastro. Idempotente. 404 user-not-found para usuário inexistente ou excluído.
+         */
+        post: operations["requireMfa"];
+        /**
+         * Deixa de exigir o MFA do usuário (fase 0023)
+         * @description O cadastro, se houver, e as sessões continuam. Idempotente. 404 user-not-found.
+         */
+        delete: operations["releaseMfaRequirement"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/v1/users/{id}/enable": {
         parameters: {
             query?: never;
@@ -406,6 +430,7 @@ export interface components {
             password?: string;
             locale?: string;
             wsecurityAdmin?: boolean;
+            mfaRequired?: boolean;
         };
         UserResponse: {
             /** Format: uuid */
@@ -436,6 +461,8 @@ export interface components {
             deletedBy?: "PLATFORM" | "USER";
             anonymized?: boolean;
             restorable?: boolean;
+            mfaEnabled?: boolean;
+            mfaRequired?: boolean;
         };
         CreateScope: {
             name: string;
@@ -741,6 +768,50 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    requireMfa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["UserResponse"];
+                };
+            };
+        };
+    };
+    releaseMfaRequirement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["UserResponse"];
+                };
             };
         };
     };

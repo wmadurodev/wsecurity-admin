@@ -104,7 +104,7 @@ describe('usuários', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Criar usuário' }))
 
     await waitFor(() => expect(router.state.location.pathname).toBe(`/platform/users/${ana.id}`))
-    expect(body).toEqual({ email: 'ana@exemplo.local', name: 'Ana Souza', wsecurityAdmin: false })
+    expect(body).toEqual({ email: 'ana@exemplo.local', name: 'Ana Souza', wsecurityAdmin: false, mfaRequired: false })
   })
 
   it('senha inicial com mostrar/ocultar é enviada como digitada (0006/RF-SEN-06)', async () => {
@@ -135,22 +135,95 @@ describe('usuários', () => {
 
   it('ações conforme o status', () => {
     const labels = (user: User) => availableActions(user).map((action) => action.action)
-    expect(labels(ana)).toEqual(['disable', 'password-reset', 'mfa-reset', 'delete'])
+    expect(labels(ana)).toEqual(['disable', 'password-reset', 'mfa-require', 'delete'])
     expect(labels({ ...ana, status: 'DISABLED', locked: true })).toEqual([
       'enable',
       'unlock',
       'password-reset',
-      'mfa-reset',
+      'mfa-require',
       'delete',
     ])
     expect(labels({ ...ana, status: 'PENDING_VERIFICATION' })).toEqual([
       'enable',
       'password-reset',
-      'mfa-reset',
+      'mfa-require',
       'delete',
     ])
     expect(labels({ ...ana, status: 'DELETED' })).toEqual([])
     expect(availableActions(ana).find((action) => action.action === 'delete')?.strong).toBe(true)
+  })
+
+  it('coluna MFA mostra ativo, pendente e não usa (fase 0023, RF-MFR-01)', async () => {
+    withSession(adminSession)
+    const bia = { ...ana, id: '22222222-2222-4222-8222-222222222222', name: 'Bia Lima', mfaRequired: true }
+    const caio = { ...ana, id: '33333333-3333-4333-8333-333333333333', name: 'Caio Reis' }
+    server.use(http.get('/bff/api/idp/users', () => HttpResponse.json(page([{ ...ana, mfaEnabled: true }, bia, caio]))))
+    renderAt('/platform/users')
+
+    const row = async (name: string) => (await screen.findByRole('link', { name })).closest('tr') as HTMLElement
+    expect(within(await row('Ana Souza')).getByText('ativo')).toBeInTheDocument()
+    expect(within(await row('Bia Lima')).getByText('pendente')).toBeInTheDocument()
+    expect(within(await row('Caio Reis')).getByText('não usa')).toBeInTheDocument()
+  })
+
+  it('criação marca "Exigir cadastro do MFA" ao escolher administrador e envia a opção (RF-MFR-02)', async () => {
+    withSession(adminSession)
+    stubDetail()
+    let body: Record<string, unknown> = {}
+    server.use(
+      http.get('/bff/api/idp/users', () => HttpResponse.json(page([]))),
+      http.post('/bff/api/idp/users', async ({ request }) => {
+        body = (await request.json()) as Record<string, unknown>
+        return HttpResponse.json(ana, { status: 201 })
+      }),
+    )
+    renderAt('/platform/users')
+    await userEvent.click(await screen.findByRole('button', { name: 'Novo usuário' }))
+    const dialog = screen.getByRole('dialog')
+    const mfa = within(dialog).getByLabelText(/Exigir cadastro do MFA/)
+    expect(mfa).not.toBeChecked()
+    await userEvent.click(within(dialog).getByLabelText(/Administrador da plataforma/))
+    expect(mfa).toBeChecked()
+    await userEvent.click(mfa)
+    expect(mfa).not.toBeChecked()
+    await userEvent.click(mfa)
+    await userEvent.type(within(dialog).getByLabelText('E-mail'), 'ana@exemplo.local')
+    await userEvent.type(within(dialog).getByLabelText('Nome'), 'Ana Souza')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Criar usuário' }))
+
+    await waitFor(() => expect(body).toMatchObject({ wsecurityAdmin: true, mfaRequired: true }))
+  })
+
+  it('ações de MFA conforme a exigência e o cadastro (RF-MFR-05..07)', () => {
+    const mfaActions = (user: User) =>
+      availableActions(user)
+        .map((action) => action.action)
+        .filter((action) => action.startsWith('mfa-'))
+    expect(mfaActions(ana)).toEqual(['mfa-require'])
+    expect(mfaActions({ ...ana, mfaEnabled: true })).toEqual(['mfa-require', 'mfa-reset'])
+    expect(mfaActions({ ...ana, mfaRequired: true })).toEqual(['mfa-release'])
+    expect(mfaActions({ ...ana, mfaEnabled: true, mfaRequired: true })).toEqual(['mfa-release', 'mfa-reset'])
+    const require = (user: User) => availableActions(user).find((action) => action.action === 'mfa-require')
+    expect(require(ana)?.destructive).toBe(true)
+    expect(require({ ...ana, mfaEnabled: true })?.destructive).toBe(false)
+  })
+
+  it('exigir MFA pelo detalhe chama a rota e mostra o estado (RF-MFR-01, RF-MFR-05)', async () => {
+    withSession(adminSession)
+    stubDetail()
+    let required = false
+    server.use(
+      http.post(`/bff/api/idp/users/${ana.id}/mfa/requirement`, () => {
+        required = true
+        return HttpResponse.json({ ...ana, mfaRequired: true })
+      }),
+    )
+    renderAt(`/platform/users/${ana.id}`)
+    expect(await screen.findByText(/MFA: não usa/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Remover MFA' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Exigir MFA' }))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Exigir MFA' }))
+    await waitFor(() => expect(required).toBe(true))
   })
 
   it('desativa pelo diálogo de confirmação', async () => {

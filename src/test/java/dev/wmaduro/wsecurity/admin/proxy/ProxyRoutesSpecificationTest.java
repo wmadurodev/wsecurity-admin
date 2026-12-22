@@ -17,7 +17,7 @@ import org.springframework.http.HttpMethod;
 
 /**
  * A lista de rotas do proxy é exatamente a tabela 04 §3.2 da especificação (RF-BFF-02), mais os acréscimos de fases
- * posteriores (seções "(acréscimo a 0004 §3.2)" nos {@code 04-contratos.md} das fases, ex.: 0010). Lê o Markdown do
+ * posteriores (seções "(acréscimo a 0004 §3.2)" nos {@code 04-contratos.md} ou {@code contratos.md} das fases, ex.: 0010, 0023). Lê o Markdown do
  * {@code wsecurity-docs} no workspace; fora do workspace (clone isolado do módulo), o teste é ignorado.
  */
 class ProxyRoutesSpecificationTest {
@@ -42,9 +42,12 @@ class ProxyRoutesSpecificationTest {
         Set<String> routes = new TreeSet<>();
         try (var phases = Files.list(SPECIFICATIONS)) {
             for (Path phase : phases.sorted().toList()) {
-                Path contracts = phase.resolve("04-contratos.md");
-                if (Files.exists(contracts)) {
-                    routes.addAll(fromSpecification(Files.readAllLines(contracts), ADDITION));
+                // Fases até 0015: 04-contratos.md; a partir da 0016 (formato compacto/completo): contratos.md.
+                for (String name : List.of("04-contratos.md", "contratos.md")) {
+                    Path contracts = phase.resolve(name);
+                    if (Files.exists(contracts)) {
+                        routes.addAll(fromSpecification(Files.readAllLines(contracts), ADDITION));
+                    }
                 }
             }
         }

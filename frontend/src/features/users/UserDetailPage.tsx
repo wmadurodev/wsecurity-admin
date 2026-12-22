@@ -9,6 +9,7 @@ import { DateTime } from '@/components/date-time'
 
 import { restoreBlockedReason } from './actions'
 import { getUser, userKeys } from './api'
+import { MFA_STATE_LABELS, mfaState } from './labels'
 import { UserAccessTab } from './UserAccessTab'
 import { UserActions } from './UserActions'
 import { UserDataForm } from './UserDataForm'
@@ -43,8 +44,10 @@ export function UserDetailPage() {
           {user.email} · último acesso <DateTime value={user.lastLoginAt} /> · criado em{' '}
           <DateTime value={user.createdAt} />
         </p>
-        <p className="text-xs text-muted-foreground">
-          MFA: a API administrativa não informa se o segundo fator está ativo; use "Remover MFA" para zerá-lo (Q-08).
+        <p className="text-sm">
+          MFA: {MFA_STATE_LABELS[mfaState(user)]}
+          {user.mfaRequired ? ' · exigido pelo administrador' : ''}
+          {mfaState(user) === 'pending' ? ' (a pessoa cadastra no próximo acesso)' : ''}
         </p>
         {user.status === 'DELETED' && (
           <p className="text-sm">
