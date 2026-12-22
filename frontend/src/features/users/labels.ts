@@ -28,6 +28,7 @@ const EVENTS: Partial<Record<NonNullable<UserEvent['type']>, string>> = {
   MFA_ENABLED: 'MFA ativado',
   MFA_DISABLED: 'MFA removido',
   SESSIONS_TERMINATED: 'Saiu de todos os dispositivos',
+  BACKCHANNEL_LOGOUT: 'Aviso de logout enviado à aplicação',
 }
 
 export function eventLabel(type: UserEvent['type']): string {

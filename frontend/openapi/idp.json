@@ -1037,6 +1037,11 @@
           "jwkSetUrl": {
             "type": "string"
           },
+          "backchannelLogoutUri": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 0
+          },
           "settings": {
             "type": "object",
             "additionalProperties": {}
@@ -1127,6 +1132,9 @@
             "format": "duration"
           },
           "jwkSetUrl": {
+            "type": "string"
+          },
+          "backchannelLogoutUri": {
             "type": "string"
           },
           "settings": {
@@ -1506,7 +1514,8 @@
               "KEY_ROTATED",
               "MFA_ENABLED",
               "MFA_DISABLED",
-              "SESSIONS_TERMINATED"
+              "SESSIONS_TERMINATED",
+              "BACKCHANNEL_LOGOUT"
             ]
           },
           "outcome": {

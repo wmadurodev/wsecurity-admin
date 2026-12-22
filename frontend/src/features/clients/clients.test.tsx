@@ -77,6 +77,21 @@ describe('regras do formulário de cliente', () => {
     expect(issues({ accessTokenMinutes: 90 })).toContain('Máximo de 60 minutos.')
   })
 
+  it('URL de logout back-channel opcional, http(s) e só com openid (0027/RF-BCL-08)', () => {
+    expect(issues({ backchannelLogoutUri: 'http://admin:9200/logout/connect/back-channel/wsecurity' })).toEqual([])
+    expect(issues({ backchannelLogoutUri: 'admin/logout' })).toContain('Informe uma URL http(s) completa, sem #.')
+    expect(issues({ backchannelLogoutUri: 'https://app.exemplo/bcl#x' })).toContain(
+      'Informe uma URL http(s) completa, sem #.',
+    )
+    expect(issues({ backchannelLogoutUri: 'https://app.exemplo/bcl', scopes: ['pedidos.leitura'] })).toContain(
+      'O logout back-channel exige o escopo openid.',
+    )
+    const values = valuesFromClient({ ...client, backchannelLogoutUri: 'https://loja.exemplo/bcl' })
+    expect(values.backchannelLogoutUri).toBe('https://loja.exemplo/bcl')
+    expect(requestFromValues(values, client).backchannelLogoutUri).toBe('https://loja.exemplo/bcl')
+    expect(requestFromValues({ ...values, backchannelLogoutUri: ' ' }, client).backchannelLogoutUri).toBeUndefined()
+  })
+
   it('URIs de retorno seguem a regra do IdP', () => {
     expect(isAllowedRedirectUri('https://app.exemplo/cb', 'CONFIDENTIAL')).toBe(true)
     expect(isAllowedRedirectUri('http://localhost:5174/cb', 'CONFIDENTIAL')).toBe(true)

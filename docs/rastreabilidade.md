@@ -139,3 +139,12 @@ Especificação: `wsecurity-docs/specification/0023-admin-mfa-requirement`.
 | ID | Requisito | Onde | Testes |
 |----|-----------|------|--------|
 | RF-ECR-08 | Confirmação antes de trocar o e-mail; aviso ao próprio administrador | `features/users/UserDataForm.tsx` (`ConfirmDialog`, `useSession`) | `users.test.tsx` (confirmação ao trocar; cancelar não envia; aviso ao próprio usuário; sem diálogo quando o e-mail não muda) |
+
+## Fase 0027 — Back-Channel Logout
+
+Especificação: `wsecurity-docs/specification/0027-backchannel-logout`.
+
+| ID | Requisito | Onde | Testes |
+|----|-----------|------|--------|
+| RF-BCL-06 | Aviso do IdP encerra as sessões do usuário | `session/SecurityConfiguration` (`oidcLogout().backChannel()`, `OidcSessionRegistry`, `OidcBackChannelLogoutHandler` com o cookie do console, `HttpSessionEventPublisher`) | `BackChannelLogoutIT` (aviso válido encerra as duas sessões; assinatura, `aud` e `iss` errados → 400; outro usuário não sai) |
+| RF-BCL-08 | Campo "URL de logout back-channel" no formulário de cliente | `features/clients/ClientForm.tsx`, `client-form-model.ts`; contrato `openapi/idp.json`; rótulo `BACKCHANNEL_LOGOUT` em `features/users/labels.ts` | `clients.test.tsx` |

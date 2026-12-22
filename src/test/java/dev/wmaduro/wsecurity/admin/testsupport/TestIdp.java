@@ -150,6 +150,38 @@ public final class TestIdp {
         }
     }
 
+    /**
+     * {@code logout_token} do OIDC Back-Channel Logout (fase 0027), assinado pela chave do IdP simulado.
+     *
+     * @param signed {@code false} assina com outra chave (token inválido)
+     */
+    public static String logoutToken(String issuer, String audience, String subject, boolean signed) {
+        Instant now = Instant.now();
+        JWTClaimsSet claims = new JWTClaimsSet.Builder()
+                .issuer(issuer)
+                .subject(subject)
+                .audience(audience)
+                .issueTime(Date.from(now))
+                .expirationTime(Date.from(now.plusSeconds(120)))
+                .jwtID(java.util.UUID.randomUUID().toString())
+                .claim(
+                        "events",
+                        java.util.Map.of("http://schemas.openid.net/event/backchannel-logout", java.util.Map.of()))
+                .build();
+        try {
+            SignedJWT jwt = new SignedJWT(
+                    new JWSHeader.Builder(JWSAlgorithm.RS256)
+                            .keyID(KEY.getKeyID())
+                            .type(new com.nimbusds.jose.JOSEObjectType("logout+jwt"))
+                            .build(),
+                    claims);
+            jwt.sign(new RSASSASigner(signed ? KEY : generateKey()));
+            return jwt.serialize();
+        } catch (JOSEException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     private static RSAKey generateKey() {
         try {
             return new RSAKeyGenerator(2048).keyID("chave-de-teste").generate();

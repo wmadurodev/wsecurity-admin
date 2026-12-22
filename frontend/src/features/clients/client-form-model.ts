@@ -68,6 +68,7 @@ export const clientSchema = z
     clientCredentials: z.boolean(),
     redirectUris: z.string(),
     postLogoutRedirectUris: z.string(),
+    backchannelLogoutUri: z.string(),
     scopes: z.array(z.string()),
     allowedAdminScope: z.boolean(),
     firstParty: z.boolean(),
@@ -112,6 +113,12 @@ export const clientSchema = z
         `URI inválida: ${invalid.join(', ')}. Use https (http só em localhost ou no endereço deste console)${value.type === 'PUBLIC' ? ' ou um esquema próprio com ponto' : ''}.`,
       )
     }
+    const backchannel = value.backchannelLogoutUri.trim()
+    if (backchannel && !/^https?:\/\/[^\s#]+$/.test(backchannel)) {
+      issue('backchannelLogoutUri', 'Informe uma URL http(s) completa, sem #.')
+    } else if (backchannel && !value.scopes.includes('openid')) {
+      issue('backchannelLogoutUri', 'O logout back-channel exige o escopo openid.')
+    }
     if (value.scopes.length === 0) {
       issue('scopes', 'Escolha pelo menos um escopo.')
     }
@@ -145,6 +152,7 @@ export const NEW_CLIENT: ClientValues = {
   clientCredentials: false,
   redirectUris: '',
   postLogoutRedirectUris: '',
+  backchannelLogoutUri: '',
   scopes: ['openid'],
   allowedAdminScope: false,
   firstParty: false,
@@ -172,6 +180,7 @@ export function valuesFromClient(client: Client): ClientValues {
     clientCredentials: grants.includes('client_credentials'),
     redirectUris: (client.redirectUris ?? []).join('\n'),
     postLogoutRedirectUris: (client.postLogoutRedirectUris ?? []).join('\n'),
+    backchannelLogoutUri: client.backchannelLogoutUri ?? '',
     scopes: client.scopes ?? [],
     allowedAdminScope: Boolean(client.allowedAdminScope),
     firstParty: Boolean(client.firstParty),
@@ -206,6 +215,7 @@ export function requestFromValues(values: ClientValues, current?: Client): Clien
     grantTypes,
     redirectUris: values.authorizationCode ? lines(values.redirectUris) : [],
     postLogoutRedirectUris: lines(values.postLogoutRedirectUris),
+    backchannelLogoutUri: values.backchannelLogoutUri.trim() || undefined,
     scopes: values.scopes,
     firstParty: values.firstParty,
     allowedAdminScope: values.allowedAdminScope,
@@ -234,6 +244,9 @@ const VIOLATIONS: Record<string, string> = {
   'access-token-ttl-invalid': 'Validade do access token inválida.',
   'authorization-code-ttl-invalid': 'Validade do código inválida.',
   'refresh-token-ttl-invalid': 'Validades do refresh token inválidas.',
+  'backchannel-logout-uri-invalid':
+    'URL de logout back-channel inválida (https; http só em localhost ou nos hosts internos liberados no IdP)',
+  'backchannel-logout-requires-openid': 'O logout back-channel exige o escopo openid.',
 }
 
 /** Violações de `422 client-invalid-registration` (ex.: `scope-unknown:x`) em pt-BR. */

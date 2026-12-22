@@ -166,6 +166,12 @@ falha se faltarem `WSECURITY_ADMIN_IDP_ISSUER`, `WSECURITY_ADMIN_PUBLIC_URI`, `W
   indica que a autorização não respondeu.
 - **Logout:** `POST /bff/logout` com CSRF revoga o refresh token, invalida a sessão e leva ao `/connect/logout` do IdP,
   que volta à página inicial do console. A SPA chama com `fetch` e recebe `{"redirectUrl": …}` (DEC-14).
+- **Back-channel logout (fase 0027):** o IdP avisa por `POST /logout/connect/back-channel/wsecurity`
+  (`logout_token`, servidor para servidor, sem CSRF) quando o usuário sai de todas as sessões, tem a conta excluída ou
+  desativada, ou troca a senha; o BFF valida o token (assinatura no JWKS, `iss`, `aud`) e encerra na hora todas as
+  sessões desse usuário. O registro das sessões fica em memória: sessões abertas antes de um reinício do console não
+  são encontradas e terminam quando a renovação do token falhar. No Compose, o `make configurar-idp` cadastra a URL
+  interna `http://admin:9200/...` no cliente do console.
 - **Páginas do BFF:** `/login-error` (erro no retorno do login) e `/no-access` (sem administração da plataforma nem
   tenants administráveis).
 

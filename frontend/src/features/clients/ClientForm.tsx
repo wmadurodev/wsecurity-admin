@@ -182,6 +182,13 @@ export function ClientForm({
         description="Uma por linha (opcional)."
         render={(field, props) => <Textarea rows={2} {...field} {...props} />}
       />
+      <FormField
+        control={form.control}
+        name="backchannelLogoutUri"
+        label="URL de logout back-channel"
+        description="Opcional. O IdP chama esta URL (servidor para servidor) quando o usuário sai de todas as sessões, tem a conta excluída ou desativada, ou troca a senha. Exige o escopo openid."
+        render={(field, props) => <Input type="url" placeholder="https://…" {...field} {...props} />}
+      />
 
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-sm font-medium">Escopos</legend>

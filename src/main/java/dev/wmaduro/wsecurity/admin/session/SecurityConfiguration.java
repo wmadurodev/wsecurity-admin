@@ -4,6 +4,7 @@ import dev.wmaduro.wsecurity.admin.shared.AdminProperties;
 import dev.wmaduro.wsecurity.admin.shared.ApiClients;
 import java.time.Clock;
 import java.util.LinkedHashMap;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -11,6 +12,9 @@ import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.oauth2.client.OidcBackChannelLogoutHandler;
+import org.springframework.security.oauth2.client.oidc.session.InMemoryOidcSessionRegistry;
+import org.springframework.security.oauth2.client.oidc.session.OidcSessionRegistry;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository;
 import org.springframework.security.web.AuthenticationEntryPoint;
@@ -23,6 +27,7 @@ import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWrite
 import org.springframework.security.web.header.writers.StaticHeadersWriter;
 import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.session.HttpSessionEventPublisher;
 import org.springframework.security.web.util.matcher.AndRequestMatcher;
 import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
@@ -43,6 +48,33 @@ class SecurityConfiguration {
     @Bean
     Clock clock() {
         return Clock.systemUTC();
+    }
+
+    /**
+     * Eventos de sessão (fim, troca de id) para o registro das sessões OIDC do back-channel logout (fase 0027): sem
+     * eles, o registro guardaria o id anterior à troca do login e sessões já encerradas.
+     */
+    @Bean
+    HttpSessionEventPublisher httpSessionEventPublisher() {
+        return new HttpSessionEventPublisher();
+    }
+
+    /** Sessões abertas por login OIDC, localizadas pelo back-channel logout (fase 0027; em memória, DEC-08). */
+    @Bean
+    OidcSessionRegistry oidcSessionRegistry() {
+        return new InMemoryOidcSessionRegistry();
+    }
+
+    /**
+     * Encerra cada sessão do usuário avisado com um POST interno ao próprio endpoint, levando o cookie da sessão: o
+     * nome do cookie do console não é o padrão ({@code JSESSIONID}).
+     */
+    @Bean
+    OidcBackChannelLogoutHandler backChannelLogoutHandler(
+            OidcSessionRegistry registry, @Value("${server.servlet.session.cookie.name}") String sessionCookieName) {
+        OidcBackChannelLogoutHandler handler = new OidcBackChannelLogoutHandler(registry);
+        handler.setSessionCookieName(sessionCookieName);
+        return handler;
     }
 
     @Bean
@@ -66,6 +98,7 @@ class SecurityConfiguration {
             ApiClients clients,
             AdminProperties properties,
             SessionLifetime sessionLifetime,
+            OidcBackChannelLogoutHandler backChannelLogout,
             Environment environment) {
         boolean dev = environment.acceptsProfiles(Profiles.of("dev"));
         RequestMatcher bff = PATHS.matcher(BffPaths.PREFIX + "/**");
@@ -91,6 +124,11 @@ class SecurityConfiguration {
                         .authorizedClientRepository(authorizedClients)
                         .successHandler(ScopeFallback.successHandler())
                         .failureHandler(ScopeFallback.failureHandler()))
+                // Back-channel logout (fase 0027, RF-BCL-06): o IdP avisa, de servidor para servidor, que o usuário
+                // saiu
+                // (conta excluída, desativada, senha trocada, "Sair de todos os dispositivos"); as sessões dele aqui
+                // terminam na hora. Endpoint POST /logout/connect/back-channel/{registrationId}, sem CSRF.
+                .oidcLogout(logout -> logout.backChannel(backChannel -> backChannel.logoutHandler(backChannelLogout)))
                 .requestCache(cache -> cache.requestCache(requestCache))
                 .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(entryPoint(bff)))
                 .logout(logout -> logout.logoutRequestMatcher(PATHS.matcher(HttpMethod.POST, BffPaths.LOGOUT))
